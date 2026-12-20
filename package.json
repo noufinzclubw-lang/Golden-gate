@@ -1,0 +1,20 @@
+{
+  "name": "golden-gate-fms",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "brand": "node scripts/brand.mjs"
+  },
+  "dependencies": {
+    "gsap": "^3.12.5",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "sharp": "^0.33.5"
+  }
+}
