@@ -53,6 +53,7 @@ export default function HeroVideo() {
           scrollTrigger: {
             trigger: root.current, start: 'top top', end: `+=${N * 85}%`, pin: true, scrub: 0.8, anticipatePin: 1,
             onUpdate: (s) => {
+              if (!bar.current) return; // unmounted (route change)
               bar.current.style.width = `${s.progress * 100}%`;
               const i = Math.min(N - 1, Math.floor(s.progress * N + 0.12));
               if (i !== cur) { cur = i; setClip(i); play(i); load(i + 1); }
@@ -73,6 +74,8 @@ export default function HeroVideo() {
 
   const stage = CLIPS[clip].stage;
   return (
+    // Stable React-owned wrapper: GSAP inserts its pin-spacer *inside* this div, so React can always unmount it cleanly.
+    <div className="hero-wrap">
     <section ref={root} className="hero" aria-label="Introduction">
       <div className="layers" aria-hidden="true">
         {reduced ? <img className="poster" src="/video/hero-poster.webp" alt="" /> : CLIPS.map((c, i) => (
@@ -109,5 +112,6 @@ export default function HeroVideo() {
       <div className="scroll-ind" aria-hidden="true" />
       <p className="ticker">Facilities • Human Resources • Manpower Supply</p>
     </section>
+    </div>
   );
 }
