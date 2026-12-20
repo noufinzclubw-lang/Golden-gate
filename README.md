@@ -22,7 +22,7 @@ npm run build && npm start   # production
 | Brand asset generator (transparent logo, emblem, favicon, OG) | `scripts/brand.mjs` → `npm run brand` |
 
 ## Placeholders to replace
-- **Hero video:** five stock clips in `public/video/hero-1.mp4` … `hero-5.mp4` (Mixkit free licence, mixkit.co). Swap them for custom footage by replacing the files or editing `CLIPS` in `components/client/HeroVideo.js`.
+- **Hero video:** five stock clips in `public/video/hero-1.mp4` … `hero-5.mp4` (Mixkit free licence, 720p) plus `poster-1.webp` … `poster-5.webp`. For 1080p, download the HD versions from mixkit.co (free account) or Pexels and overwrite the files with the same names; keep each under ~8 MB. The clip list is `CLIPS` in `components/client/HeroVideo.js`.
 - **Contact/licence:** `.env.local`.
 - **Stats, testimonials, client logos:** `app/page.js` (marked PLACEHOLDER).
 - **Leadership name, RA licence:** `app/about/page.js`.

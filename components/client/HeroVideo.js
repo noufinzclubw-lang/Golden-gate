@@ -33,43 +33,68 @@ export default function HeroVideo() {
   const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setReduced(true); return; }
-    const load = (i) => { const v = vids.current[i]; if (v && !v.src) { v.src = CLIPS[i].src; v.load(); } };
-    const play = (i) => vids.current.forEach((v, j) => {
+    // Runs on every screen size. Phones/tablets get a lighter effect (no blur, smaller zoom).
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const small = matchMedia('(max-width: 1024px)').matches;
+    setReduced(calm);
+    let scrub = calm; // true = drive frames from scroll position instead of autoplay
+    const V = vids.current;
+    const load = (i) => {
+      const v = V[i]; if (!v || v.src) return;
+      // Mobile browsers only autoplay when muted + playsinline are real attributes (React omits `muted` in SSR HTML)
+      v.muted = true; v.defaultMuted = true; v.playsInline = true;
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+      v.preload = 'auto'; v.src = CLIPS[i].src; v.load();
+    };
+    const play = (i) => V.forEach((v, j) => {
       if (!v) return;
-      if (j === i || j === i - 1) { load(j); v.play().catch(() => {}); } else v.pause();
+      if (j === i || j === i - 1) { load(j); if (!scrub) v.play().catch(() => { scrub = true; }); } else v.pause();
     });
     load(0); load(1); play(0);
+    // Autoplay blocked (e.g. iOS Low Power Mode)? Retry on the first touch / click.
+    const kick = () => { if (calm) return; scrub = false; play(cur); };
+    window.addEventListener('touchstart', kick, { once: true, passive: true });
+    window.addEventListener('pointerdown', kick, { once: true });
 
-    let ctx, killed = false, cur = 0;
+    let ctx, killed = false, cur = 0, raf = 0;
+    const seek = (p) => { // scroll-scrubbed fallback for the active clip
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const local = Math.min(1, Math.max(0, p * N - cur)), v = V[cur];
+        if (v && v.duration && v.readyState >= 1) v.currentTime = local * (v.duration - 0.1);
+      });
+    };
     (async () => {
       const { gsap } = await import('gsap');
       const { ScrollTrigger } = await import('gsap/ScrollTrigger');
       if (killed) return;
       gsap.registerPlugin(ScrollTrigger);
+      ScrollTrigger.config({ ignoreMobileResize: true }); // avoid jumps when the mobile address bar shows/hides
       ctx = gsap.context(() => {
         const tl = gsap.timeline({
           defaults: { ease: 'none' },
           scrollTrigger: {
-            trigger: root.current, start: 'top top', end: `+=${N * 85}%`, pin: true, scrub: 0.8, anticipatePin: 1,
+            trigger: root.current, start: 'top top', end: `+=${N * (small ? 70 : 85)}%`, pin: true, scrub: small ? 0.5 : 0.8, anticipatePin: 1, invalidateOnRefresh: true,
             onUpdate: (s) => {
               if (!bar.current) return; // unmounted (route change)
               bar.current.style.width = `${s.progress * 100}%`;
               const i = Math.min(N - 1, Math.floor(s.progress * N + 0.12));
               if (i !== cur) { cur = i; setClip(i); play(i); load(i + 1); }
+              if (scrub) seek(s.progress);
             },
           },
         });
+        const z = calm ? 1 : small ? 1.12 : 1.22;
         layers.current.forEach((el, i) => {
           // Scroll-linked slow zoom across each clip's segment
-          tl.fromTo(el, { scale: 1.22 }, { scale: 1, duration: 1.3 }, Math.max(0, i - 0.3));
-          // Cross-fade the next clip in over the previous one
-          if (i > 0) tl.fromTo(el, { opacity: 0, filter: 'blur(8px) brightness(1.4)' }, { opacity: 1, filter: 'blur(0px) brightness(1)', duration: 0.3 }, i - 0.3);
+          tl.fromTo(el, { scale: z }, { scale: 1, duration: 1.3 }, Math.max(0, i - 0.3));
+          // Cross-fade the next clip in over the previous one (blur only on desktop: cheaper on phones)
+          if (i > 0) tl.fromTo(el, { opacity: 0, filter: small || calm ? 'none' : 'blur(8px) brightness(1.4)' }, { opacity: 1, filter: small || calm ? 'none' : 'blur(0px) brightness(1)', duration: 0.3 }, i - 0.3);
         });
         tl.fromTo(emblem.current, { opacity: 0, scale: 0.85, y: 30 }, { opacity: 1, scale: 1, y: 0, duration: 0.45, ease: 'power2.out' }, N - 0.55);
       }, root);
     })();
-    return () => { killed = true; ctx?.revert(); };
+    return () => { killed = true; cancelAnimationFrame(raf); window.removeEventListener('touchstart', kick); window.removeEventListener('pointerdown', kick); ctx?.revert(); };
   }, []);
 
   const stage = CLIPS[clip].stage;
@@ -78,9 +103,9 @@ export default function HeroVideo() {
     <div className="hero-wrap">
     <section ref={root} className="hero" aria-label="Introduction">
       <div className="layers" aria-hidden="true">
-        {reduced ? <img className="poster" src="/video/hero-poster.webp" alt="" /> : CLIPS.map((c, i) => (
+        {CLIPS.map((c, i) => (
           <div key={c.src} className="layer" ref={(el) => (layers.current[i] = el)} style={{ opacity: i === 0 ? 1 : 0 }}>
-            <video ref={(el) => (vids.current[i] = el)} muted loop playsInline preload={i < 2 ? 'auto' : 'none'} poster={i === 0 ? '/video/hero-poster.webp' : undefined} />
+            <video ref={(el) => (vids.current[i] = el)} muted loop={!reduced} playsInline preload="none" poster={`/video/poster-${i + 1}.webp`} />
           </div>
         ))}
       </div>
@@ -105,7 +130,7 @@ export default function HeroVideo() {
           })}
         </div>
       </div>
-      {!reduced && <>
+      {<>
         <div className="clip-meta" aria-hidden="true"><b>{String(clip + 1).padStart(2, '0')}</b><span>/ {String(N).padStart(2, '0')}</span><i>{CLIPS[clip].label}</i></div>
         <ol className="clip-dots" aria-hidden="true">{CLIPS.map((c, i) => <li key={c.src} className={i === clip ? 'on' : i < clip ? 'past' : ''} />)}</ol>
       </>}
